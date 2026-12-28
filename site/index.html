@@ -31,16 +31,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 table{border-collapse:collapse;width:100%}th,td{padding:0 10px;height:44px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}tr:last-child td{border-bottom:0}
 th{font-size:14px;color:var(--mut);font-weight:600}th button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}th button:focus-visible{outline:3px solid var(--gold)}th[aria-sort] button{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
-td small{color:var(--mut)}#fix td{padding:0 6px}@media(max-width:480px){#s1 th,#s1 td{padding:0 8px}}
+td small{color:var(--mut)}#fix td{padding:0 6px}@media(max-width:480px){#s2 th,#s2 td{padding:0 8px}}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}input[type=search],select{font:16px Barlow,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}input[type=search]{flex:1 1 180px;min-width:0}
 .pl{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:0 8px;padding:10px 0;border-top:1px solid var(--line)}.pl .big{font-size:25px;font-weight:700;text-align:right}
 .star{width:44px;height:44px;border:0;background:none;font-size:24px;color:var(--mut);cursor:pointer;padding:0}.star[aria-pressed=true]{color:var(--gold)}
+.slot{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 0;border-top:1px solid var(--line)}.slot .big{font-size:23px;font-weight:700}.slot select{min-height:44px;width:100%}.slot .ctl{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:8px}.slot label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px}.slot input{width:20px;height:20px}
+.cta{border:0;border-radius:10px;background:var(--key);color:var(--keyink);font:600 16px Barlow,sans-serif;min-height:48px;padding:0 18px;cursor:pointer;margin:6px 8px 6px 0}.do{margin:0;padding:0;list-style:none}.do li{padding:9px 0;border-top:1px solid var(--line)}.do li:first-child{border:0}
+@media(max-width:480px){nav button{font-size:14px;padding:0 2px}}
 .warn{color:var(--gold);font-weight:600}.st{grid-column:2/-1;font-size:14px;color:var(--mut)}.st b{color:var(--ink);font-weight:600}
 footer{margin:28px 0 12px;font-size:14px;color:var(--mut)}a{color:inherit}[hidden]{display:none!important}
 </style></head><body>
 <header><h1 id="ttl">EuroLeague Fantasy Matchups</h1><p class="mut" id="stamp">Loading…</p></header>
 <main>
-<section id="s0"></section><section id="s1" hidden></section><section id="s2" hidden></section><section id="s3" hidden></section>
+<section id="s0"></section><section id="s1" hidden></section><section id="s2" hidden></section><section id="s3" hidden></section><section id="s4" hidden></section>
 <footer id="foot"></footer></main>
 <nav role="tablist" aria-label="Sections"></nav>
 <script>
@@ -66,26 +69,73 @@ function round(){
 function defence(){
  const S=D[st.span],k=st.sort,ts=Object.keys(S).sort((a,b)=>k==='T'?D.overall[b]-D.overall[a]:S[b][k]-S[a][k]),ov=Object.values(D.overall);
  const th=(k,l)=>`<th scope="col" ${st.sort===k?'aria-sort="descending"':''}><button data-k="sort" data-v="${k}">${l}</button></th>`;
- $('#s1').innerHTML=`<h2>Defence versus position</h2><p>PIR each team allows per game to all opposing guards (G), forwards (F) or centers (C). Tap a column to sort. Green is an easier matchup, red a tougher one.</p>${seg('span',[['dvp','Season'],['dvp5','Last 5']])}
+ $('#s2').innerHTML=`<h2>Defence versus position</h2><p>PIR each team allows per game to all opposing guards (G), forwards (F) or centers (C). Tap a column to sort. Green is an easier matchup, red a tougher one.</p>${seg('span',[['dvp','Season'],['dvp5','Last 5']])}
  <div class="scroll"><table><thead><tr><th scope="col">Defence</th>${th('G','G')}${th('F','F')}${th('C','C')}${th('T','Overall')}</tr></thead><tbody>${ts.map(t=>`<tr><td>${nm(t)}</td>${'GFC'.split('').map(p=>`<td style="${shade(S[t][p],col(S,p))}">${f1(S[t][p])}</td>`).join('')}<td style="${shade(D.overall[t],ov)}">${sg(D.overall[t])}</td></tr>`).join('')}</tbody></table></div>
  <p class="mut" style="margin-top:12px"><b>Overall</b> is how far each opposing player lands above or below his usual PIR against this team, all season. In testing it predicted scores better than the position columns. Center numbers are the least reliable: they did not carry over from one half of the season to the other.</p>`}
 function fixtures(){
  const v=t=>st.fpos==='all'?D.overall[t]:D.dvp[t][st.fpos],all=Object.keys(D.dvp).map(v),avg=t=>{const n=D.next[t]||[];return n.length?n.reduce((a,x)=>a+v(x[0]),0)/n.length:-99};
  const ts=Object.keys(D.next).sort((a,b)=>avg(b)-avg(a));
- $('#s2').innerHTML=`<h2>Next five opponents</h2><p>Teams with the easiest run come first. CAPITALS are home games, lowercase away.</p>${seg('fpos',[['all','All'],['G','G'],['F','F'],['C','C']])}
+ $('#s3').innerHTML=`<h2>Next five opponents</h2><p>Teams with the easiest run come first. CAPITALS are home games, lowercase away.</p>${seg('fpos',[['all','All'],['G','G'],['F','F'],['C','C']])}
  <div class="scroll" id="fix"><table><thead><tr><th scope="col">Team</th>${[0,1,2,3,4].map(i=>`<th scope="col">${i+1}</th>`).join('')}</tr></thead><tbody>${ts.map(t=>`<tr><td>${nm(t)}</td>${D.next[t].map(([o,h,r])=>`<td style="${shade(v(o),all)}" title="Round ${r}: ${h?'vs':'at'} ${nm(o)}">${h?esc(o):esc(o.toLowerCase())}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
 function list(){
  const q=st.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let l=D.players.filter(p=>(!q||p.n.toLowerCase().includes(q))&&(!st.pos||p.p===st.pos)&&(!st.club||p.t===st.club)&&(!st.only||mine.has(p.id)));
  const val=p=>st.ps==='mt'?p.m3-p.min:(p[st.ps]??-99);l.sort((a,b)=>val(b)-val(a));const n=l.length;
  $('#pl').innerHTML=l.slice(0,60).map(p=>`<div class="pl"><button class="star" data-id="${p.id}" aria-pressed="${mine.has(p.id)}" aria-label="${mine.has(p.id)?'Remove':'Add'} ${esc(p.n)} ${mine.has(p.id)?'from':'to'} my squad">${mine.has(p.id)?'★':'☆'}</button><div><b>${esc(p.n)}</b><br><span class="mut">${p.p} · ${nm(p.t)}${p.o?` ${p.hm?'vs':'at'} ${nm(p.o)}`:''}</span></div><div class="big">${p.x!=null?f1(p.x):'–'}</div><div class="st">Avg <b>${f1(p.avg)}</b> · Last 5 <b>${f1(p.l5)}</b> · Home <b>${f1(p.h)}</b> / Away <b>${f1(p.a)}</b><br>Minutes <b>${f1(p.min)}</b>, last 3 <b>${f1(p.m3)}</b>${p.out?' · <span class="warn">Missed last game</span>':''}</div></div>`).join('')+(n>60?`<p class="mut">Showing 60 of ${n}. Search or filter to narrow it down.</p>`:n?'':'<p class="mut" style="padding:10px 0">No players match. Clear the search or filters.</p>')}
 function players(){
- $('#s3').innerHTML=`<h2>Players</h2><p>The large number is projected fantasy points next game, including the win bonus weighted by win chance. Star your squad to use it in the captain planner; stars stay on this device.</p>
+ $('#s4').innerHTML=`<h2>Players</h2><p>The large number is projected fantasy points next game, including the win bonus weighted by win chance. Star your ten players to use them in My team; stars stay on this device.</p>
  <div class="filters"><input type="search" id="q" placeholder="Search players" aria-label="Search players" value="${esc(st.q)}"><select id="pos" aria-label="Position"><option value="">All positions</option>${Object.entries(P).map(([k,v])=>`<option value="${k}" ${st.pos===k?'selected':''}>${v}</option>`).join('')}</select><select id="club" aria-label="Club"><option value="">All clubs</option>${Object.keys(D.clubs).sort((a,b)=>D.clubs[a].localeCompare(D.clubs[b])).map(t=>`<option value="${t}" ${st.club===t?'selected':''}>${nm(t)}</option>`).join('')}</select><select id="ps" aria-label="Sort by">${[['x','Sort: projected'],['avg','Sort: season average'],['l5','Sort: last 5'],['mt','Sort: rising minutes']].map(([k,l])=>`<option value="${k}" ${st.ps===k?'selected':''}>${l}</option>`).join('')}</select></div>${seg('only',[[false,'Everyone'],[true,'My squad']])}<div id="pl"></div>`;
  $('#q').oninput=e=>{st.q=e.target.value;list()};for(const k of['pos','club','ps'])$('#'+k).onchange=e=>{st[k]=e.target.value;list()};list()}
-const R=[round,defence,fixtures,players],T=['Round','Defence','Fixtures','Players'];
-function show(){for(let i=0;i<4;i++)$('#s'+i).hidden=i!==st.tab;R[st.tab]();$('nav').innerHTML=T.map((t,i)=>`<button role="tab" data-t="${i}" aria-selected="${i===st.tab}">${t}</button>`).join('')}
+// ---- My team: legal lineups, mid-round subs, trade ideas
+let L=null;const keep=()=>{try{localStorage.setItem('lineup',JSON.stringify(L))}catch(e){}};
+function loadL(){try{L=L||JSON.parse(localStorage.getItem('lineup'))}catch(e){}if(!L||L.r!==D.round)L={r:D.round,slot:{},cap:null,off:{},on:false}}
+const squad=()=>D.players.filter(p=>mine.has(p.id)),off=p=>L.off[p.id]??!!p.out;
+const val=p=>p.done?p.pts:off(p)||p.x==null?0:p.x;
+const FORM=['221','122','212','131','311'];
+function combos(a,k){if(!k)return[[]];if(a.length<k)return[];const[h,...t]=a;return combos(t,k-1).map(c=>[h,...c]).concat(combos(t,k))}
+function best(sq){
+ // Before the round, first-turn players go in first: they can still be taken out later,
+ // but someone who has already played can never be brought in.
+ const g={G:[],F:[],C:[]};sq.forEach(p=>g[p.p].push(p));const mid=sq.some(p=>p.done),left=[...new Set(sq.filter(p=>!p.done&&p.turn).map(p=>p.turn))].sort(),first=left[0];
+ const was=p=>L.on?L.slot[p.id]:null,okS=p=>!p.done||was(p)==='S',ok6=p=>!p.done||was(p)==='6',opt=p=>!mid&&left.length>1&&p.turn===first&&val(p)>0?1000:0;
+ const total=sq.reduce((a,p)=>a+val(p),0);let top=null;
+ for(const f of FORM)for(const a of combos(g.G,+f[0]))for(const b of combos(g.F,+f[1]))for(const c of combos(g.C,+f[2])){
+  const five=[...a,...b,...c];if(!five.every(okS))continue;
+  let caps=five.filter(p=>!p.done);if(!mid&&left.length>1){const e=caps.filter(p=>p.turn===first&&val(p)>0);if(e.length)caps=e}
+  const old=five.find(p=>p.done&&p.id===L.cap);if(old)caps.push(old);
+  const cap=caps.sort((x,y)=>val(y)-val(x)||(y===old)-(x===old))[0]||null,base=five.reduce((s,p)=>s+val(p)/2+opt(p),0)+(cap?val(cap):0);
+  for(const six of [...sq.filter(p=>!five.includes(p)&&ok6(p)),null]){
+   const same=five.filter(p=>was(p)==='S').length+(six&&was(six)==='6'?1:0);
+   const sc=base+(six?val(six)/2+opt(six):0)+same*1e-4-(six?0:1e-3);if(!top||sc>top.sc)top={sc,five,six,cap}}}
+ if(!top)return null;top.rest=sq.filter(p=>!top.five.includes(p)&&p!==top.six);
+ top.pts=total/2+top.five.reduce((s,p)=>s+val(p)/2,0)+(top.six?val(top.six)/2:0)+(top.cap?val(top.cap):0);return top}
+function scoreOf(sq){return sq.reduce((s,p)=>s+val(p)*(L.slot[p.id]==='B'?.5:1)+(p.id===L.cap?val(p):0),0)}
+function legal(sq){const c=q=>sq.filter(p=>L.slot[p.id]==='S'&&p.p===q).length,n=sq.filter(p=>L.slot[p.id]==='S').length,six=sq.filter(p=>L.slot[p.id]==='6').length;
+ if(n!==5)return`Choose five starters (now ${n}).`;if(!FORM.includes(''+c('G')+c('F')+c('C')))return`${c('G')}-${c('F')}-${c('C')} is not an allowed formation. Use 2-2-1, 1-2-2, 2-1-2, 1-3-1 or 3-1-1.`;if(six!==1)return`Choose one sixth man (now ${six}).`;
+ const k=sq.find(p=>p.id===L.cap);if(!k||L.slot[k.id]!=='S')return'Choose a captain from your starters.';return''}
+const tag=p=>p.done?`scored ${f1(p.pts)}`:off(p)?'not playing':`projected ${f1(val(p))}`;
+function team(){
+ loadL();const sq=squad(),need=['G','F','C'].map(q=>[q,sq.filter(p=>p.p===q).length,q==='C'?2:4]),bad=need.filter(([,n,m])=>n!==m);let h='<h2>My team</h2>';
+ if(bad.length){$('#s1').innerHTML=h+`<p>Star your ten players and this page works out your lineup, your subs between game days, and trade ideas.</p><div class="card">${need.map(([q,n,m])=>`<p style="margin:4px 0">${P[q]}: <b>${n} of ${m}</b>${n>m?' <span class="warn">too many</span>':''}</p>`).join('')}</div><button class="cta" data-t="4">Choose players</button>`;return}
+ const now=Date.now(),running=D.fixtures.filter(f=>new Date(f.d)<now),mid=sq.some(p=>p.done),turnsDone=new Set(D.players.filter(p=>p.done).map(p=>p.turn)),partial=D.fixtures.some(f=>turnsDone.has(f.turn)),b=best(sq),err=L.on?legal(sq):'';
+ const row=p=>`<li><b>${esc(p.n)}</b>${b.cap===p?' <span class="warn">Captain</span>':''}<br><span class="mut">${p.p} · Turn ${p.turn||'–'} · ${tag(p)}</span></li>`;
+ if(running.length||partial)h+=`<p class="rule">Games are being played. Wait for the last result of the day before making subs; this advice will change.</p>`;
+ if(!mid||!L.on){
+  if(mid)h+=`<p class="rule">Round ${D.round} has started. Set the lineup you are using below to get sub advice.</p>`;
+  else if(b){h+=`<h3>Suggested lineup · ${f1(b.pts)} projected</h3><p class="mut">Coach not included. Turn 1 players start where possible: you can still swap them out for someone who plays later, but you can’t bring in a player who has already played. <b>Come back after Turn 1 to make the subs</b>; without them, this lineup leaves stronger Turn 2 players on the bench.</p><div class="turns"><div class="card"><h3>Starting five</h3><ul class="do">${b.five.map(row).join('')}</ul></div><div class="card"><h3>Sixth man</h3><ul class="do">${b.six?row(b.six):'<li>None</li>'}</ul><h3 style="margin-top:12px">Bench</h3><ul class="do">${b.rest.map(row).join('')}</ul></div></div><button class="cta" data-act="apply">Save this lineup</button><p class="mut">Copy it into the game yourself. Saving it here lets the page suggest subs after Turn 1.</p>`}
+ }else if(err)h+=`<p class="rule">${err}</p>`;
+ else if(!sq.some(p=>!p.done))h+='<p class="rule">All your players have finished this round.</p>';
+ else if(b){const S=x=>L.slot[x.id],inn=[],out=[];b.five.forEach(p=>S(p)!=='S'&&inn.push([p,'start']));if(b.six&&S(b.six)!=='6')inn.push([b.six,'sixth man']);sq.forEach(p=>{if(S(p)!=='B'&&b.rest.includes(p))out.push(p)});
+  const gain=b.pts-scoreOf(sq),cc=b.cap&&b.cap.id!==L.cap;h+=`<h3>Subs to make now</h3>`;
+  h+=gain<.05?'<p class="rule">No changes. Your lineup is already the best option.</p>':`<div class="card"><ul class="do">${inn.map(([p,w])=>`<li><b>In: ${esc(p.n)}</b> as ${w==='start'?'a starter':'sixth man'}<br><span class="mut">${p.p} · ${tag(p)}</span></li>`).join('')}${out.map(p=>`<li><b>Out: ${esc(p.n)}</b> to the bench<br><span class="mut">${p.p} · ${tag(p)}</span></li>`).join('')}${cc?`<li><b>Captain: ${esc(b.cap.n)}</b><br><span class="mut">${tag(b.cap)}</span></li>`:''}</ul></div><p>Expected gain: <b>${f1(gain)} points</b>.${gain<2?' That is small, so go with your own judgement.':''}</p><button class="cta" data-act="apply">I made these subs</button>`}
+ h+=`<h2>Lineup in use</h2><p class="mut">Match this to the game. Tick “Not playing” for anyone you know is out; players who missed their club’s last game start ticked.</p><div class="card">${sq.sort((a,b)=>'GFC'.indexOf(a.p)-'GFC'.indexOf(b.p)||b.avg-a.avg).map(p=>{const s=L.cap===p.id&&L.slot[p.id]==='S'?'K':L.slot[p.id]||'';return`<div class="slot"><div><b>${esc(p.n)}</b><br><span class="mut">${p.p} · Turn ${p.turn||'–'}${p.o?` · ${p.hm?'vs':'at'} ${nm(p.o)}`:''}</span></div><span class="big">${f1(val(p))}</span><div class="ctl"><select data-slot="${p.id}" aria-label="Role for ${esc(p.n)}">${[['','Not set'],['K','Captain'],['S','Starter'],['6','Sixth man'],['B','Bench']].map(([k,l])=>`<option value="${k}" ${s===k?'selected':''}>${l}</option>`).join('')}</select>${p.done?'<span class="mut" style="align-self:center">Played</span>':`<label><input type="checkbox" data-off="${p.id}" ${off(p)?'checked':''}>Not playing</label>`}</div></div>`}).join('')}</div><button class="cta" data-act="clear">Clear lineup</button>`;
+ const weak=[...sq].sort((a,b)=>(off(a)?0:a.x3??0)-(off(b)?0:b.x3??0)).slice(0,3),ideas=weak.map(p=>[p,D.players.filter(q=>q.p===p.p&&!mine.has(q.id)&&!q.out&&q.gp>=5&&q.avg<=p.avg+1.5&&(q.x3??0)>(off(p)?0:p.x3??0)+.3).sort((a,b)=>b.x3-a.x3).slice(0,3)]);
+ h+=`<h2>Trade ideas</h2><p>Your three weakest players over the next three games, with same-position options who have a similar season average, which usually means a similar price. Check the price in the game.</p>${ideas.map(([p,l])=>`<div class="card"><h3>${esc(p.n)} · ${off(p)?'not playing':f1(p.x3??0)}</h3><ul class="do" style="margin-top:6px">${l.map(q=>`<li><b>${esc(q.n)}</b> ${f1(q.x3)}<br><span class="mut">${nm(q.t)} · season average ${f1(q.avg)} · next: ${(D.next[q.t]||[]).slice(0,3).map(([o,x])=>(x?'vs ':'at ')+esc(o)).join(', ')}</span></li>`).join('')||'<li class="mut">No clear upgrade at a similar level. Keep him.</li>'}</ul></div>`).join('')}`;
+ $('#s1').innerHTML=h}
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.slot){const v=e.target.value;if(v==='K'){L.cap=d.slot;L.slot[d.slot]='S'}else{L.slot[d.slot]=v;if(L.cap===d.slot)L.cap=null}L.on=squad().every(p=>L.slot[p.id]);keep();team()}else if(d.off){L.off[d.off]=e.target.checked;keep();team()}});
+const R=[round,team,defence,fixtures,players],T=['Round','My team','Defence','Fixtures','Players'];
+function show(){for(let i=0;i<5;i++)$('#s'+i).hidden=i!==st.tab;R[st.tab]();$('nav').innerHTML=T.map((t,i)=>`<button role="tab" data-t="${i}" aria-selected="${i===st.tab}">${t}</button>`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;const d=b.dataset;
- if(d.t){st.tab=+d.t;show();scrollTo(0,0)}else if(d.k){st[d.k]=d.v==='true'?true:d.v==='false'?false:d.v;R[st.tab]()}else if(d.id){mine.has(d.id)?mine.delete(d.id):mine.add(d.id);save();list()}});
+ if(d.t){st.tab=+d.t;show();scrollTo(0,0)}else if(d.k){st[d.k]=d.v==='true'?true:d.v==='false'?false:d.v;R[st.tab]()}else if(d.act==='apply'){const b=best(squad());b.five.concat(b.six,b.rest).forEach(p=>{L.slot[p.id]=b.five.includes(p)?'S':b.six===p?'6':'B'});L.cap=b.cap.id;L.on=true;keep();team()}else if(d.act==='clear'){L={r:D.round,slot:{},cap:null,off:{},on:false};keep();team()}else if(d.id){mine.has(d.id)?mine.delete(d.id):mine.add(d.id);save();list()}});
 async function load(first){try{const r=await fetch('data.json?'+Math.floor(Date.now()/6e4));if(!r.ok)throw 0;const n=await r.json();if(D&&n.built===D.built)return;D=n;
  $('#ttl').textContent='Round '+D.round;$('#stamp').textContent=`Stats through ${when(D.lastgame)} · ${D.games} games played`;
  $('#foot').innerHTML=`Last change to the numbers: ${when(D.built)}. The page checks for new results by itself. Projections typically miss by about 6 PIR, so treat close calls as ties. Injuries are not tracked: “missed last game” comes from box scores. Unofficial fan page using EuroLeague box scores.`;show()}

@@ -178,9 +178,7 @@ def dvp(rows, games_per_team=None):
     return out
 
 
-def main(force=False):
-    games, box, changed = fetch(force)
-    pos = json.loads(POSF.read_text())
+def compute(games, box, pos, roster):
     rows, results = prepare(games, box, pos)
     todo = sorted((g for g in games if not g["played"]), key=lambda g: g["utcDate"])
     done = len(results)
@@ -195,10 +193,6 @@ def main(force=False):
     last = {}
     for r in results:
         last[r["home"]] = last[r["away"]] = r["code"]
-    try:
-        roster = {p["person"]["code"]: p["club"]["tvCode"] for p in get(f"{API}/people?personType=J&limit=1500")["data"] if p.get("active")}
-    except Exception as e:
-        print("roster unavailable, using last box scores:", e); roster = {}
     sched = defaultdict(list)
     for g in todo:
         a, b = g["local"]["club"]["tvCode"], g["road"]["club"]["tvCode"]
@@ -207,6 +201,10 @@ def main(force=False):
     turns = sorted({g["date"][:10] for g in todo if g["round"] == nxt})
     # turns already finished this round count too, so T2 stays T2
     all_turns = sorted({g["date"][:10] for g in games if g["round"] == nxt})
+    # clubs that already played this round, with each player's real fantasy points
+    turn_of = {str(g["gameCode"]): all_turns.index(g["date"][:10])+1 for g in games if g["round"] == nxt}
+    done_turn = {t: turn_of[r["code"]] for r in results if r["rd"] == nxt for t in (r["home"], r["away"])}
+    actual = {(r["code"], r["team"]): r["pir"]*(1.1 if r["win"] and r["pir"] > 0 else 1) for r in rows if r["rd"] == nxt and r["min"] > 0}
     players = []
     for code, rs in m.by.items():
         if len(rs) < 3:
@@ -226,6 +224,11 @@ def main(force=False):
         if nx:
             pir, p, fp = predict(m, w, code, team, nx[0], nx[1])
             d.update(o=nx[0], hm=nx[1], x=round(fp, 1), wp=round(p*100), turn=all_turns.index(nx[4])+1)
+        elif team in done_turn:
+            d.update(turn=done_turn[team], done=1, pts=round(actual.get((code, team), 0), 1))
+        ahead = [predict(m, w, code, team, s[0], s[1])[2] for s in sched[team][:3]]
+        if ahead:
+            d["x3"] = round(mean(ahead), 1)
         players.append(d)
     players.sort(key=lambda d: -d.get("x", 0))
 
@@ -239,6 +242,17 @@ def main(force=False):
                   for g in todo if g["round"] == nxt],
         next={t: [[o, h, r] for o, h, r, _, _ in s[:5]] for t, s in sched.items()},
         turns=[all_turns.index(t)+1 for t in turns], players=players, unlabelled=sorted({box["players"][r["code"]][0] for r in rows if r["code"] not in pos and r["min"] > 0}))
+    return data
+
+
+def main(force=False):
+    games, box, changed = fetch(force)
+    pos = json.loads(POSF.read_text())
+    try:
+        roster = {p["person"]["code"]: p["club"]["tvCode"] for p in get(f"{API}/people?personType=J&limit=1500")["data"] if p.get("active")}
+    except Exception as e:
+        print("roster unavailable, using last box scores:", e); roster = {}
+    data = compute(games, box, pos, roster)
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     same = {k: v for k, v in old.items() if k != "built"} == json.loads(json.dumps(data))
     if same:
@@ -246,7 +260,7 @@ def main(force=False):
     data["built"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     BOX.write_text(json.dumps(box, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
-    print(f"updated: {done} games, {changed} new or corrected, next round {nxt}")
+    print(f"updated: {data['games']} games, {changed} new or corrected, next round {data['round']}")
 
 
 if __name__ == "__main__":
