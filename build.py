@@ -39,21 +39,37 @@ def fetch(force):
     box = json.loads(BOX.read_text()) if BOX.exists() else {}
     names = box.setdefault("players", {})
     store = box.setdefault("games", {})
+    coaches = box.setdefault("coaches", {})   # club -> [date of game, name]
     recent = datetime.now(timezone.utc) - timedelta(days=3)
     changed = 0
+    # the last game of each club also tells who coaches it now
+    lastg = {}
+    for g in sorted((g for g in games if g["played"]), key=lambda g: g["utcDate"]):
+        for k in ("local", "road"):
+            lastg[g[k]["club"]["tvCode"]] = str(g["gameCode"])
+    latest = {}
+    for g in games:
+        a, b, c = g["local"]["club"]["tvCode"], g["road"]["club"]["tvCode"], str(g["gameCode"])
+        latest.setdefault((a, b), None)
+        if c in (lastg.get(a), lastg.get(b)):
+            latest[a, b] = c
     for g in games:
         c = str(g["gameCode"])
         if not g["played"]:
             continue
         when = datetime.fromisoformat(g["utcDate"].replace("Z", "+00:00"))
         # recent games are read again because the league corrects box scores
-        if c in store and not force and when < recent:
+        need = any(coaches.get(g[k]["club"]["tvCode"], [""])[0] < g["utcDate"] for k in ("local", "road"))
+        if c in store and not force and when < recent and not (need and latest[g["local"]["club"]["tvCode"], g["road"]["club"]["tvCode"]] == c):
             continue
         s = get(f"{API}/games/{c}/stats")
         rec = {}
         ok = True
         for k in ("local", "road"):
             rows, pts = [], 0
+            who, club = (s[k].get("coach") or {}).get("name"), g[k]["club"]["tvCode"]
+            if who and coaches.get(club, [""])[0] <= g["utcDate"]:
+                coaches[club] = [g["utcDate"], who]
             for p in s[k]["players"]:
                 pl, st = p["player"], p["stats"]
                 code = pl["person"]["code"]
@@ -83,6 +99,13 @@ def solve(X, y, ridge=1e-6):
                 f = A[r][i]/A[i][i]
                 A[r] = [a-f*b for a, b in zip(A[r], A[i])]
     return [A[i][n]/A[i][i] for i in range(n)]
+
+
+def coach_points(margin, overtime=False):
+    a = abs(margin)
+    if margin > 0:
+        return 10 if overtime or a <= 10 else 20 if a <= 20 else 25
+    return -5 if overtime or a <= 10 else -10 if a <= 20 else -20
 
 
 class Model:
@@ -117,8 +140,17 @@ class Model:
     def x(self, code, opp, home):
         return [1.0, self.sh[code], self.l5[code], self.opp.get(opp, 0.0), 1.0 if home else 0.0]
 
+    def edge(self, team, opp, home):
+        return self.mar.get(team, 0)-self.mar.get(opp, 0)+(3 if home else -3)
+
+    def coach(self, team, opp, home):
+        """Expected coach points: every possible final margin, weighted by how likely it is."""
+        d = self.edge(team, opp, home)
+        cdf = lambda x: 0.5*(1+math.erf((x-d)/13/math.sqrt(2)))
+        return sum(coach_points(k)*(cdf(k+.5)-cdf(k-.5)) for k in range(-70, 71) if k)
+
     def win(self, team, opp, home):
-        d = self.mar.get(team, 0)-self.mar.get(opp, 0)+(3 if home else -3)
+        d = self.edge(team, opp, home)
         return 0.5*(1+math.erf(d/13/math.sqrt(2)))
 
 
@@ -247,6 +279,26 @@ def compute(games, box, pos, roster):
         players.append(d)
     players.sort(key=lambda d: -d.get("x", 0))
 
+    ot = {str(g["gameCode"]) for g in games if any((g[k].get("partials") or {}).get("extraPeriods") for k in ("local", "road"))}
+    cp = defaultdict(list)
+    for r in results:
+        for t, mg in ((r["home"], r["m"]), (r["away"], -r["m"])):
+            cp[t].append((r["rd"], coach_points(mg, r["code"] in ot)))
+    coaches = {}
+    for t in clubs:
+        c = dict(n=nice(box.get("coaches", {}).get(t, ["", clubs[t]])[1]), avg=round(mean(x for _, x in cp[t]), 1))
+        nx = next((s for s in sched[t] if s[2] == nxt), None)
+        if nx:
+            c.update(x=round(m.coach(t, nx[0], nx[1]), 1), o=nx[0], hm=nx[1], turn=all_turns.index(nx[4])+1)
+        elif t in done_turn:
+            c.update(done=1, turn=done_turn[t], pts=next(x for rd, x in cp[t] if rd == nxt))
+        later = next((s for s in sched[t] if len(plan) > 1 and s[2] == plan[1]["r"]), None)
+        if later:
+            c.update(xn=round(m.coach(t, later[0], later[1]), 1), on=later[0], hn=later[1])
+        ahead = [m.coach(t, s[0], s[1]) for s in sched[t][:3]]
+        if ahead:
+            c["x3"] = round(mean(ahead), 1)
+        coaches[t] = c
     season, l5 = dvp(rows), dvp(rows, 5)
     ov = {t: round(m.opp.get(t, 0), 1) for t in clubs}
     data = dict(
@@ -256,7 +308,7 @@ def compute(games, box, pos, roster):
                        turn=all_turns.index(g["date"][:10])+1, hw=round(100*m.win(g["local"]["club"]["tvCode"], g["road"]["club"]["tvCode"], True)))
                   for g in todo if g["round"] == nxt],
         next={t: [[o, h, r] for o, h, r, _, _ in s[:5]] for t, s in sched.items()},
-        plan=plan, turns=[all_turns.index(t)+1 for t in turns], players=players, unlabelled=sorted({box["players"][r["code"]][0] for r in rows if r["code"] not in pos and r["min"] > 0}))
+        plan=plan, coaches=coaches, turns=[all_turns.index(t)+1 for t in turns], players=players, unlabelled=sorted({box["players"][r["code"]][0] for r in rows if r["code"] not in pos and r["min"] > 0}))
     return data
 
 
