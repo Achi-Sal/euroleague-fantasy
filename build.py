@@ -201,6 +201,18 @@ def compute(games, box, pos, roster):
     turns = sorted({g["date"][:10] for g in todo if g["round"] == nxt})
     # turns already finished this round count too, so T2 stays T2
     all_turns = sorted({g["date"][:10] for g in games if g["round"] == nxt})
+    # which game day (turn) each club plays on, this round and the next one
+    order = []
+    for g in todo:
+        if g["round"] not in order:
+            order.append(g["round"])
+    order = order[:1]+[x for x in order[1:] if x > nxt][:1]
+    plan = []
+    for rd in order:
+        gs = [g for g in games if g["round"] == rd]
+        ds = sorted({g["date"][:10] for g in gs})
+        plan.append(dict(r=rd, days=ds, games=[sum(g["date"][:10] == x for g in gs) for x in ds],
+                         t={g[k]["club"]["tvCode"]: ds.index(g["date"][:10])+1 for g in gs for k in ("local", "road")}))
     # clubs that already played this round, with each player's real fantasy points
     turn_of = {str(g["gameCode"]): all_turns.index(g["date"][:10])+1 for g in games if g["round"] == nxt}
     done_turn = {t: turn_of[r["code"]] for r in results if r["rd"] == nxt for t in (r["home"], r["away"])}
@@ -226,6 +238,9 @@ def compute(games, box, pos, roster):
             d.update(o=nx[0], hm=nx[1], x=round(fp, 1), wp=round(p*100), turn=all_turns.index(nx[4])+1)
         elif team in done_turn:
             d.update(turn=done_turn[team], done=1, pts=round(actual.get((code, team), 0), 1))
+        later = next((s for s in sched[team] if len(plan) > 1 and s[2] == plan[1]["r"]), None)
+        if later:
+            d["xn"] = round(predict(m, w, code, team, later[0], later[1])[2], 1)
         ahead = [predict(m, w, code, team, s[0], s[1])[2] for s in sched[team][:3]]
         if ahead:
             d["x3"] = round(mean(ahead), 1)
@@ -241,7 +256,7 @@ def compute(games, box, pos, roster):
                        turn=all_turns.index(g["date"][:10])+1, hw=round(100*m.win(g["local"]["club"]["tvCode"], g["road"]["club"]["tvCode"], True)))
                   for g in todo if g["round"] == nxt],
         next={t: [[o, h, r] for o, h, r, _, _ in s[:5]] for t, s in sched.items()},
-        turns=[all_turns.index(t)+1 for t in turns], players=players, unlabelled=sorted({box["players"][r["code"]][0] for r in rows if r["code"] not in pos and r["min"] > 0}))
+        plan=plan, turns=[all_turns.index(t)+1 for t in turns], players=players, unlabelled=sorted({box["players"][r["code"]][0] for r in rows if r["code"] not in pos and r["min"] > 0}))
     return data
 
 
