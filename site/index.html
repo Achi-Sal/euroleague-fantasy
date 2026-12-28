@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>EuroLeague Fantasy Matchups</title>
+<meta name="description" content="Defence versus position, captain planner and fixtures for EuroLeague fantasy">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23173f3a'/><path d='M7 24V8h18v16M12 24v-9h8v9' fill='none' stroke='%23f4c95d' stroke-width='2.4'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f2f4ef;--card:#fff;--ink:#14302c;--mut:#5b6f6a;--line:#d9e0d8;--key:#173f3a;--keyink:#fff;--gold:#a86a00;--easy:22,140,105;--hard:200,78,52;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1b19;--card:#152623;--ink:#e8efe9;--mut:#9bb0aa;--line:#28403b;--key:#f4c95d;--keyink:#14302c;--gold:#f4c95d;--easy:40,170,130;--hard:215,95,68;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom));font-variant-numeric:tabular-nums}
+main,header{max-width:860px;margin:auto;padding:0 16px}header{padding-top:18px}
+h1,h2,h3,.big{font-family:"Barlow Condensed",system-ui,sans-serif;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:25px;margin:26px 0 4px}h3{font-size:19px}
+p{margin:4px 0 12px;max-width:62ch}.mut{color:var(--mut);font-size:14px}
+nav{position:fixed;z-index:5;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:170px;min-height:48px;border:0;background:none;color:var(--mut);font:600 15px Barlow,sans-serif;border-radius:10px;cursor:pointer}
+nav button[aria-selected=true]{background:var(--key);color:var(--keyink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);margin:4px 8px 10px 0}
+.seg button{border:0;background:none;color:var(--ink);font:500 15px Barlow,sans-serif;padding:0 14px;min-height:44px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--key);color:var(--keyink)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+.turns{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(270px,1fr))}.turns .card{margin:0}
+.pick{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:9px 0;border-top:1px solid var(--line)}.pick:first-of-type{margin-top:8px}
+.pick b{font-weight:600}.pick .big{font-size:25px;font-weight:700;grid-row:span 2;align-self:center}
+.rule{border-left:4px solid var(--gold);padding:2px 0 2px 12px;margin:12px 0}
+.game{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}.game .w{grid-column:1/-1}.game>div:last-child{text-align:right}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--key)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%}th,td{padding:0 10px;height:44px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}tr:last-child td{border-bottom:0}
+th{font-size:14px;color:var(--mut);font-weight:600}th button{all:unset;cursor:pointer;min-height:44px;display:inline-flex;align-items:center}th button:focus-visible{outline:3px solid var(--gold)}th[aria-sort] button{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:var(--card);font-weight:600}
+td small{color:var(--mut)}#fix td{padding:0 6px}@media(max-width:480px){#s1 th,#s1 td{padding:0 8px}}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}input[type=search],select{font:16px Barlow,sans-serif;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0 12px}input[type=search]{flex:1 1 180px;min-width:0}
+.pl{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:0 8px;padding:10px 0;border-top:1px solid var(--line)}.pl .big{font-size:25px;font-weight:700;text-align:right}
+.star{width:44px;height:44px;border:0;background:none;font-size:24px;color:var(--mut);cursor:pointer;padding:0}.star[aria-pressed=true]{color:var(--gold)}
+.warn{color:var(--gold);font-weight:600}.st{grid-column:2/-1;font-size:14px;color:var(--mut)}.st b{color:var(--ink);font-weight:600}
+footer{margin:28px 0 12px;font-size:14px;color:var(--mut)}a{color:inherit}[hidden]{display:none!important}
+</style></head><body>
+<header><h1 id="ttl">EuroLeague Fantasy Matchups</h1><p class="mut" id="stamp">Loading…</p></header>
+<main>
+<section id="s0"></section><section id="s1" hidden></section><section id="s2" hidden></section><section id="s3" hidden></section>
+<footer id="foot"></footer></main>
+<nav role="tablist" aria-label="Sections"></nav>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const P={G:'Guards',F:'Forwards',C:'Centers'};let D,mine=new Set(),st={tab:0,span:'dvp',sort:'T',fpos:'all',q:'',pos:'',club:'',ps:'x',only:false,cap:false};
+try{mine=new Set(JSON.parse(localStorage.getItem('squad')||'[]'))}catch(e){}
+const save=()=>{try{localStorage.setItem('squad',JSON.stringify([...mine]))}catch(e){}};
+const nm=t=>esc(D.clubs[t]||t),f1=n=>(+n).toFixed(1),sg=n=>(n>0?'+':n<0?'−':'')+Math.abs(n).toFixed(1);
+const when=d=>new Date(d).toLocaleString('en-GB',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function shade(v,all){const m=all.reduce((a,b)=>a+b,0)/all.length,s=Math.max(...all.map(x=>Math.abs(x-m)))||1,z=(v-m)/s;return `background:rgba(var(--${z>0?'easy':'hard'}),${(Math.abs(z)*.42).toFixed(2)})`}
+const col=(src,p)=>Object.values(src).map(x=>x[p]);
+const seg=(k,o)=>`<div class="seg">${o.map(([v,l])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${String(st[k])===String(v)}">${l}</button>`).join('')}</div>`;
+function round(){
+ const pool=D.players.filter(p=>p.x!=null&&(st.cap?mine.has(p.id):!p.out));let h=`<h2>Captain planner</h2><p>Highest projected fantasy points for each game day, before the captain’s ×2.</p>`;
+ h+=seg('cap',[[false,'All players'],[true,'My squad']]);const best={};
+ h+='<div class="turns">'+D.turns.map(t=>{const l=pool.filter(p=>p.turn===t).sort((a,b)=>b.x-a.x);best[t]=l[0];const d=D.fixtures.find(f=>f.turn===t);
+  return `<div class="card"><h3>Turn ${t}${d?` · ${new Date(d.d).toLocaleDateString('en-GB',{weekday:'long'})}`:''}</h3>${l.slice(0,5).map(p=>`<div class="pick"><b>${esc(p.n)}</b><span class="big">${f1(p.x)}</span><span class="mut">${p.p} · ${nm(p.t)} ${p.hm?'vs':'at'} ${nm(p.o)}${p.out?' · <span class="warn">missed last game</span>':''}</span></div>`).join('')||'<p class="mut">No one here. Star your players in the Players tab.</p>'}</div>`}).join('')+'</div>';
+ const [a,b]=D.turns;if(b&&best[a]&&best[b])h+=`<p class="rule">Start with <b>${esc(best[a].n)}</b>. Keep him if he scores <b>${f1(best[b].x)}</b> or more; otherwise switch to <b>${esc(best[b].n)}</b> for Turn ${b}.</p>`;
+ h+=`<h2>Games</h2><p class="mut">The bar shows the home team’s estimated win chance. “Soft against” means the defence is in the league’s easiest five for that position.</p><div class="card">`+D.fixtures.map(f=>{
+  const soft=t=>{const s=Object.keys(P).filter(p=>D.dvp[t]&&col(D.dvp,p).filter(v=>v>D.dvp[t][p]).length<5).map(p=>P[p].toLowerCase());return s.length?`Soft against ${s.join(', ')}`:''};
+  return `<div class="game"><div class="w mut">${when(f.d)} · Turn ${f.turn}</div><div><b>${nm(f.h)}</b> ${f.hw}%<br><span class="mut">${soft(f.h)}</span></div><div>${100-f.hw}% <b>${nm(f.a)}</b><br><span class="mut">${soft(f.a)}</span></div><div class="w bar"><i style="width:${f.hw}%"></i></div></div>`}).join('')+'</div>';
+ $('#s0').innerHTML=h}
+function defence(){
+ const S=D[st.span],k=st.sort,ts=Object.keys(S).sort((a,b)=>k==='T'?D.overall[b]-D.overall[a]:S[b][k]-S[a][k]),ov=Object.values(D.overall);
+ const th=(k,l)=>`<th scope="col" ${st.sort===k?'aria-sort="descending"':''}><button data-k="sort" data-v="${k}">${l}</button></th>`;
+ $('#s1').innerHTML=`<h2>Defence versus position</h2><p>PIR each team allows per game to all opposing guards (G), forwards (F) or centers (C). Tap a column to sort. Green is an easier matchup, red a tougher one.</p>${seg('span',[['dvp','Season'],['dvp5','Last 5']])}
+ <div class="scroll"><table><thead><tr><th scope="col">Defence</th>${th('G','G')}${th('F','F')}${th('C','C')}${th('T','Overall')}</tr></thead><tbody>${ts.map(t=>`<tr><td>${nm(t)}</td>${'GFC'.split('').map(p=>`<td style="${shade(S[t][p],col(S,p))}">${f1(S[t][p])}</td>`).join('')}<td style="${shade(D.overall[t],ov)}">${sg(D.overall[t])}</td></tr>`).join('')}</tbody></table></div>
+ <p class="mut" style="margin-top:12px"><b>Overall</b> is how far each opposing player lands above or below his usual PIR against this team, all season. In testing it predicted scores better than the position columns. Center numbers are the least reliable: they did not carry over from one half of the season to the other.</p>`}
+function fixtures(){
+ const v=t=>st.fpos==='all'?D.overall[t]:D.dvp[t][st.fpos],all=Object.keys(D.dvp).map(v),avg=t=>{const n=D.next[t]||[];return n.length?n.reduce((a,x)=>a+v(x[0]),0)/n.length:-99};
+ const ts=Object.keys(D.next).sort((a,b)=>avg(b)-avg(a));
+ $('#s2').innerHTML=`<h2>Next five opponents</h2><p>Teams with the easiest run come first. CAPITALS are home games, lowercase away.</p>${seg('fpos',[['all','All'],['G','G'],['F','F'],['C','C']])}
+ <div class="scroll" id="fix"><table><thead><tr><th scope="col">Team</th>${[0,1,2,3,4].map(i=>`<th scope="col">${i+1}</th>`).join('')}</tr></thead><tbody>${ts.map(t=>`<tr><td>${nm(t)}</td>${D.next[t].map(([o,h,r])=>`<td style="${shade(v(o),all)}" title="Round ${r}: ${h?'vs':'at'} ${nm(o)}">${h?esc(o):esc(o.toLowerCase())}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}
+function list(){
+ const q=st.q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');let l=D.players.filter(p=>(!q||p.n.toLowerCase().includes(q))&&(!st.pos||p.p===st.pos)&&(!st.club||p.t===st.club)&&(!st.only||mine.has(p.id)));
+ const val=p=>st.ps==='mt'?p.m3-p.min:(p[st.ps]??-99);l.sort((a,b)=>val(b)-val(a));const n=l.length;
+ $('#pl').innerHTML=l.slice(0,60).map(p=>`<div class="pl"><button class="star" data-id="${p.id}" aria-pressed="${mine.has(p.id)}" aria-label="${mine.has(p.id)?'Remove':'Add'} ${esc(p.n)} ${mine.has(p.id)?'from':'to'} my squad">${mine.has(p.id)?'★':'☆'}</button><div><b>${esc(p.n)}</b><br><span class="mut">${p.p} · ${nm(p.t)}${p.o?` ${p.hm?'vs':'at'} ${nm(p.o)}`:''}</span></div><div class="big">${p.x!=null?f1(p.x):'–'}</div><div class="st">Avg <b>${f1(p.avg)}</b> · Last 5 <b>${f1(p.l5)}</b> · Home <b>${f1(p.h)}</b> / Away <b>${f1(p.a)}</b><br>Minutes <b>${f1(p.min)}</b>, last 3 <b>${f1(p.m3)}</b>${p.out?' · <span class="warn">Missed last game</span>':''}</div></div>`).join('')+(n>60?`<p class="mut">Showing 60 of ${n}. Search or filter to narrow it down.</p>`:n?'':'<p class="mut" style="padding:10px 0">No players match. Clear the search or filters.</p>')}
+function players(){
+ $('#s3').innerHTML=`<h2>Players</h2><p>The large number is projected fantasy points next game, including the win bonus weighted by win chance. Star your squad to use it in the captain planner; stars stay on this device.</p>
+ <div class="filters"><input type="search" id="q" placeholder="Search players" aria-label="Search players" value="${esc(st.q)}"><select id="pos" aria-label="Position"><option value="">All positions</option>${Object.entries(P).map(([k,v])=>`<option value="${k}" ${st.pos===k?'selected':''}>${v}</option>`).join('')}</select><select id="club" aria-label="Club"><option value="">All clubs</option>${Object.keys(D.clubs).sort((a,b)=>D.clubs[a].localeCompare(D.clubs[b])).map(t=>`<option value="${t}" ${st.club===t?'selected':''}>${nm(t)}</option>`).join('')}</select><select id="ps" aria-label="Sort by">${[['x','Sort: projected'],['avg','Sort: season average'],['l5','Sort: last 5'],['mt','Sort: rising minutes']].map(([k,l])=>`<option value="${k}" ${st.ps===k?'selected':''}>${l}</option>`).join('')}</select></div>${seg('only',[[false,'Everyone'],[true,'My squad']])}<div id="pl"></div>`;
+ $('#q').oninput=e=>{st.q=e.target.value;list()};for(const k of['pos','club','ps'])$('#'+k).onchange=e=>{st[k]=e.target.value;list()};list()}
+const R=[round,defence,fixtures,players],T=['Round','Defence','Fixtures','Players'];
+function show(){for(let i=0;i<4;i++)$('#s'+i).hidden=i!==st.tab;R[st.tab]();$('nav').innerHTML=T.map((t,i)=>`<button role="tab" data-t="${i}" aria-selected="${i===st.tab}">${t}</button>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!D)return;const d=b.dataset;
+ if(d.t){st.tab=+d.t;show();scrollTo(0,0)}else if(d.k){st[d.k]=d.v==='true'?true:d.v==='false'?false:d.v;R[st.tab]()}else if(d.id){mine.has(d.id)?mine.delete(d.id):mine.add(d.id);save();list()}});
+async function load(first){try{const r=await fetch('data.json?'+Math.floor(Date.now()/6e4));if(!r.ok)throw 0;const n=await r.json();if(D&&n.built===D.built)return;D=n;
+ $('#ttl').textContent='Round '+D.round;$('#stamp').textContent=`Stats through ${when(D.lastgame)} · ${D.games} games played`;
+ $('#foot').innerHTML=`Last change to the numbers: ${when(D.built)}. The page checks for new results by itself. Projections typically miss by about 6 PIR, so treat close calls as ties. Injuries are not tracked: “missed last game” comes from box scores. Unofficial fan page using EuroLeague box scores.`;show()}
+ catch(e){if(first)$('#stamp').textContent='Could not load the stats. Check your connection and reload.'}}
+load(true);setInterval(()=>load(false),3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)load(false)});
+</script></body></html>
