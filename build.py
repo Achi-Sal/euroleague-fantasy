@@ -10,7 +10,11 @@ SEASON = "E2026"
 API = f"https://api-live.euroleague.net/v2/competitions/E/seasons/{SEASON}"
 ROOT = Path(__file__).parent
 BOX, POSF, OUT = ROOT/"data/box.json", ROOT/"data/positions.json", ROOT/"site/data.json"
+PRICEF = ROOT/"data/prices.json"
 POS = "GFC"
+# Price rule fitted on this season's real changes (223 of 224 Round 20 changes exact):
+# change = SLOPE * (fantasy points - PAR * price), to 0.1; -0.1 for not playing; never below 4.0
+SLOPE, PAR, FLOOR = 0.04, 1.09, 4.0
 MIN_GAMES = 5        # games before a player's numbers are used to fit the projection
 SHRINK = 4           # games of "league average" blended into each player's average
 
@@ -99,6 +103,47 @@ def solve(X, y, ridge=1e-6):
                 f = A[r][i]/A[i][i]
                 A[r] = [a-f*b for a, b in zip(A[r], A[i])]
     return [A[i][n]/A[i][i] for i in range(n)]
+
+
+def fantasy(r):
+    """PIR plus 10% of its size in a win (so -5 in a win is -4.5)."""
+    return r["pir"]+(0.1*abs(r["pir"]) if r["win"] else 0)
+
+
+def price_change(price, points):
+    return math.floor(SLOPE*(points-PAR*price)*10+0.5+1e-9)/10
+
+
+def roll_prices(prices, games, rows, roster):
+    """Apply every fully played round that is not in the price file yet. Returns True if anything changed."""
+    changed = False
+    while True:
+        rd = prices["through"]+1
+        gs = [g for g in games if g["round"] == rd]
+        if not gs or not all(g["played"] for g in gs):
+            return changed
+        here = [r for r in rows if r["rd"] == rd]
+        if len({r["game"] for r in here}) < len(gs):   # a box score is still missing
+            return changed
+        played, clubs = defaultdict(float), {g[k]["club"]["tvCode"] for g in gs for k in ("local", "road")}
+        for r in here:
+            if r["min"] > 0:
+                played[r["code"]] += fantasy(r)
+        team = {r["code"]: r["team"] for r in rows if r["rd"] <= rd}
+        team.update(roster)
+        prices["chg"] = {}
+        for c, old in prices["p"].items():
+            if c in played:
+                new = old+price_change(old, played[c])
+            elif team.get(c) in clubs:
+                new = old-0.1
+            else:
+                continue
+            new = max(FLOOR, round(new, 1))
+            prices["chg"][c] = round(new-old, 1)
+            prices["p"][c] = new
+        prices["through"] = rd
+        changed = True
 
 
 def coach_points(margin, overtime=False):
@@ -210,7 +255,7 @@ def dvp(rows, games_per_team=None):
     return out
 
 
-def compute(games, box, pos, roster):
+def compute(games, box, pos, roster, prices=None):
     rows, results = prepare(games, box, pos)
     todo = sorted((g for g in games if not g["played"]), key=lambda g: g["utcDate"])
     done = len(results)
@@ -248,7 +293,7 @@ def compute(games, box, pos, roster):
     # clubs that already played this round, with each player's real fantasy points
     turn_of = {str(g["gameCode"]): all_turns.index(g["date"][:10])+1 for g in games if g["round"] == nxt}
     done_turn = {t: turn_of[r["code"]] for r in results if r["rd"] == nxt for t in (r["home"], r["away"])}
-    actual = {(r["code"], r["team"]): r["pir"]*(1.1 if r["win"] and r["pir"] > 0 else 1) for r in rows if r["rd"] == nxt and r["min"] > 0}
+    actual = {(r["code"], r["team"]): fantasy(r) for r in rows if r["rd"] == nxt and r["min"] > 0}
     players = []
     for code, rs in m.by.items():
         if len(rs) < 3:
@@ -260,7 +305,7 @@ def compute(games, box, pos, roster):
         mins = [r["min"] for r in rs]
         d = dict(id=code, n=nice(box["players"][code][0]), t=team, p=rs[-1]["pos"], gp=len(rs),
                  avg=round(m.avg[code], 1), l5=round(m.l5[code], 1),
-                 fp=round(mean(r["pir"]*(1.1 if r["win"] and r["pir"] > 0 else 1) for r in rs), 1),
+                 fp=round(mean(fantasy(r) for r in rs), 1),
                  min=round(mean(mins), 1), m3=round(mean(mins[-3:]), 1), out=0 if ingame else 1,
                  h=round(mean((r["pir"] for r in rs if r["home"]), 0), 1), a=round(mean((r["pir"] for r in rs if not r["home"]), 0), 1),
                  log=[r["pir"] for r in rs[-5:]])
@@ -276,6 +321,13 @@ def compute(games, box, pos, roster):
         ahead = [predict(m, w, code, team, s[0], s[1])[2] for s in sched[team][:3]]
         if ahead:
             d["x3"] = round(mean(ahead), 1)
+        pr = (prices or {}).get("p", {}).get(code)
+        if pr is not None:
+            d.update(pr=pr, ch=prices["chg"].get(code, 0))
+            if pr > FLOOR:
+                d["be"] = round(math.ceil((PAR*pr-0.05/SLOPE)*10-1e-6)/10, 1)
+            if "x" in d:
+                d["gx"] = round(max(FLOOR, pr+price_change(pr, d["x"]))-pr, 1)
         players.append(d)
     players.sort(key=lambda d: -d.get("x", 0))
 
@@ -319,7 +371,11 @@ def main(force=False):
         roster = {p["person"]["code"]: p["club"]["tvCode"] for p in get(f"{API}/people?personType=J&limit=1500")["data"] if p.get("active")}
     except Exception as e:
         print("roster unavailable, using last box scores:", e); roster = {}
-    data = compute(games, box, pos, roster)
+    prices = json.loads(PRICEF.read_text())
+    if roll_prices(prices, games, prepare(games, box, pos)[0], roster):
+        PRICEF.write_text(json.dumps(prices, indent=0, sort_keys=True))
+    data = compute(games, box, pos, roster, prices)
+    data["pricesThrough"] = prices["through"]
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     same = {k: v for k, v in old.items() if k != "built"} == json.loads(json.dumps(data))
     if same:
